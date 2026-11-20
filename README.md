@@ -1,67 +1,145 @@
-# LangGraph Research Agent — V0.1 Sequential Workflow
+# LangGraph Research Agent
 
-## Objective
-Learn the core LangGraph execution lifecycle: **State → Nodes → Edges → Compile → Invoke**. The first milestone accepts a research question and produces a Markdown *demonstration report* without an API key.
+A research agent built with **LangGraph** and **Groq**, designed to break down questions, execute parallel research tasks, evaluate generated findings, and produce structured Markdown reports.
 
-> **Important:** This no-API version uses hard-coded, clearly labeled placeholder findings. It does **not** perform research or generate factual answers. Later, the `analyze_question`, `generate_findings`, and `write_report` functions can be replaced with LLM-powered implementations while preserving the graph structure.
+The project implements stateful workflows, conditional routing, bounded retries, checkpointing, time travel, and LLM streaming.
 
-## Workflow
+## Features
+
+- **Question Decomposition** — Breaks research questions into three focused sub-questions using an LLM.
+- **Parallel Research** — Executes independent research branches concurrently.
+- **Quality Checks** — Validates findings for completeness, minimum length, and refusal patterns.
+- **Selective Retries** — Retries only failed research branches with a configurable retry limit.
+- **State Management** — Uses shared graph state and a custom reducer to update findings without duplicates.
+- **Checkpointing** — Saves execution states using `InMemorySaver` and unique thread IDs.
+- **Time Travel** — Supports checkpoint inspection, replay, and state forking.
+- **Streaming** — Supports `updates`, `values`, and `messages` modes, including LLM token streaming.
+- **Report Generation** — Produces structured Markdown reports from generated findings.
+
+## Architecture
 
 ```mermaid
 flowchart TD
-    START([START]) --> A[analyze_question]
-    A --> B[generate_findings]
-    B --> C[write_report]
-    C --> D[format_output]
-    D --> END([END])
+    START([START]) --> A[Analyze Question]
+
+    A --> R1[Research 1]
+    A --> R2[Research 2]
+    A --> R3[Research 3]
+
+    R1 --> M[Merge Findings]
+    R2 --> M
+    R3 --> M
+
+    M --> Q{Quality Check}
+
+    Q -->|Pass| W[Write Report]
+    W --> F[Format Output]
+    F --> END([END])
+
+    Q -->|Fail - Retries Available| P[Prepare Retry]
+    P --> R1
+    P --> R2
+    P --> R3
+
+    Q -->|Retries Exhausted| H[Handle Failure]
+    H --> END
 ```
 
-## State
+The research branches execute in parallel. During retries, branches with valid findings skip additional LLM calls, while failed branches generate new responses.
 
-| Key | Type | Writer | Responsibility |
-|---|---|---|---|
-| `question` | `str` | Caller | Original question |
-| `sub_questions` | `list[str]` | `analyze_question` | Three placeholder research prompts |
-| `findings` | `str` | `generate_findings` | Clearly labeled mock findings |
-| `report` | `str` | `write_report` | Markdown report sections |
-| `final_report` | `str` | `format_output` | Header, disclaimer, timestamp |
+## Tech Stack
 
-## Files
+| Technology | Purpose |
+|---|---|
+| Python | Application logic |
+| LangGraph | Workflow orchestration and state management |
+| LangChain | LLM integration |
+| Groq API | LLM inference |
+| GPT-OSS 20B | Question analysis and research generation |
+| Python dotenv | Environment variable management |
 
-- `state.py` — shared TypedDict state.
-- `nodes.py` — four functions, each returning *only its own updated state field*.
-- `graph.py` — node registration, sequential edges, and compilation.
-- `run.py` — invoke the compiled graph and print its Mermaid diagram.
+## Project Structure
 
-## Setup and run
+```text
+research_agent/
+├── graph.py
+├── nodes.py
+├── state.py
+├── main.py
+├── streaming.py
+├── time_travel.py
+├── tests/
+│   ├── test_research.py
+│   ├── test_quality.py
+│   └── test_checkpoints.py
+├── requirements.txt
+├── .gitignore
+└── README.md
+```
 
-In your existing shared `LangGraph/.venv`, ensure `langgraph` is installed. From this folder, run:
+## Getting Started
+
+### 1. Clone the repository
 
 ```bash
-python run.py
+git clone https://github.com/aaryan-sharmaa/LangGraph-Research-Agent.git
+cd LangGraph-Research-Agent
 ```
 
-No API key is required. To inspect individual node outputs:
+### 2. Create a virtual environment
 
-```python
-from graph import build_graph
-
-graph = build_graph()
-for update in graph.stream({"question": "What is RAG?"}, stream_mode="updates"):
-    print(update)
+```bash
+python -m venv .venv
 ```
 
-## What to verify
+Activate it on Windows:
 
-1. Every node returns a partial state update (not a whole new state object).
-2. `question` remains unchanged.
-3. Nodes execute in the intended order.
-4. `final_report` contains Markdown sections and a clear placeholder-data disclaimer.
-5. `graph.get_graph().draw_mermaid()` shows a linear graph.
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
 
-## Next milestones
+### 3. Install dependencies
 
-- **LG#7 — Parallel:** work on sub-questions concurrently and learn reducers.
-- **LG#8 — Conditional:** route according to input quality.
-- **LG#9 — Iterative:** loop back with a bounded retry counter.
-- **Later — Tools/RAG:** retrieve real evidence; only then add grounded findings and citations.
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure the API key
+
+Create a `.env` file in the project root:
+
+```env
+GROQ_API_KEY=your_groq_api_key
+```
+
+Get your API key from [Groq Console](https://console.groq.com/).
+
+### 5. Run the agent
+
+```bash
+python main.py
+```
+
+### 6. Run streaming
+
+```bash
+python streaming.py
+```
+
+### 7. Explore time travel
+
+```bash
+python time_travel.py
+```
+
+## How It Works
+
+1. **Analyze:** Generate three focused sub-questions from the original research question.
+2. **Research:** Process sub-questions concurrently using Groq-powered research nodes.
+3. **Merge:** Combine findings into a shared state using a custom reducer.
+4. **Validate:** Check generated responses for basic quality requirements.
+5. **Retry:** Re-run failed branches when necessary, up to the configured limit.
+6. **Report:** Generate a structured Markdown report or return a failure summary.
+7. **Track:** Use checkpoints and streaming to inspect execution progress and saved states.
+
+**Note:** Research findings currently rely on LLM-generated knowledge rather than external retrieval or independently verified sources.
