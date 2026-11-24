@@ -130,7 +130,7 @@ def handle_failure(state: ResearchState) -> dict:
     return {
         "status": "failed",
         "final_report": (
-            "# Research Agent — V0.4\n\n"
+            "# Research Agent\n\n"
             "**Status:** Failed quality check\n\n"
             f"**Question:** {state['question']}\n\n"
             f"**Retries:** {state.get('retry_count', 0)}\n\n"
@@ -157,7 +157,7 @@ def format_output(state: ResearchState) -> dict:
     return {
         "status": "success",
         "final_report": (
-            "# Research Agent — V0.4\n\n"
+            "# Research Agent\n\n"
             f"**Question:** {state['question']}\n\n"
             f"**Retries:** {state.get('retry_count', 0)}\n\n"
             f"{state['report']}\n\n"
