@@ -4,3 +4,4 @@ langchain-groq
 langgraph-checkpoint-sqlite
 python-dotenv
 pytest
+streamlit
